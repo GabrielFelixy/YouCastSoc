@@ -1,0 +1,39 @@
+<div class="ticket-modal-content" style="padding: 20px; font-family: 'Segoe UI', sans-serif; color: #f4f4f5; max-width: 800px; margin: auto;">
+    
+    <header style="margin-bottom: 20px; border-bottom: 1px solid #27272a; padding-bottom: 10px;">
+        <span style="color: #3b82f6; font-weight: bold;">#{{ issue['id'] }}</span>
+        <h2 style="margin: 5px 0 0 0;">{{ issue['subject'] }}</h2>
+    </header>
+
+    <div style="display: flex; gap: 15px; margin-bottom: 25px;">
+        <div style="background: #18181b; padding: 10px 15px; border-radius: 8px; border: 1px solid #3f3f46;">
+            <small style="color: #a1a1aa; display: block;">Status</small>
+            <span style="font-weight: 600;">{{ issue['status'] }}</span>
+        </div>
+        <div style="background: #18181b; padding: 10px 15px; border-radius: 8px; border: 1px solid #3f3f46;">
+            <small style="color: #a1a1aa; display: block;">Prioridade</small>
+            <span style="font-weight: 600;">{{ issue['priority'] }}</span>
+        </div>
+        <div style="background: #18181b; padding: 10px 15px; border-radius: 8px; border: 1px solid #3f3f46;">
+            <small style="color: #a1a1aa; display: block;">Autor</small>
+            <span style="font-weight: 600;">{{ issue['author'] }}</span>
+        </div>
+    </div>
+
+    <div id="chat-container" style="background: #09090b; padding: 20px; border-radius: 12px; border: 1px solid #27272a; margin-bottom: 20px;">
+        <h4 style="margin-top: 0; color: #a1a1aa;">Descrição</h4>
+        
+        <div style="display: flex; gap: 10px; margin-bottom: 15px;">
+            <div style="width: 35px; height: 35px; background: #3b82f6; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: bold; flex-shrink: 0;">
+                {{ issue['author'][0] }}
+            </div>
+            <div style="background: #1f1f23; padding: 12px; border-radius: 0 12px 12px 12px; max-width: 80%;">
+                <p style="margin: 0; font-size: 0.9em; white-space: pre-wrap;">{{ issue['description'] }}</p>
+            </div>
+        </div>
+    </div>
+
+    <footer style="border-top: 1px solid #27272a; padding-top: 15px; text-align: center; color: #52525b; font-size: 0.8em;">
+        Área reservada para futuras interações
+    </footer>
+</div>

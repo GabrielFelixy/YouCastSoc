@@ -1,0 +1,508 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>YouCast SOC | Dashboard</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <style>
+        :root { --bg-body: #09090b; --bg-card: #121214; --border-color: #27272a; --text-main: #f4f4f5; }
+        body { background-color: var(--bg-body); color: var(--text-main); font-family: 'Inter', sans-serif; margin: 0; padding: 20px; }
+        .top-container { display: flex; gap: 15px; margin-bottom: 20px; height: 50px; }
+        .navbar { flex: 0 0 250px; background: #1a1a1a; border: 1px solid var(--border-color); border-radius: 8px; display: flex; align-items: center; justify-content: space-between; padding: 0 20px; }
+        .toolbar-section { flex: 1; background: #121214; border: 1px solid var(--border-color); border-radius: 8px; display: flex; align-items: center; gap: 20px; padding: 0 20px; }
+        
+        #dashboard-container {
+            display: grid;
+            grid-template-columns: 1fr 1fr 280px; 
+            grid-template-rows: 250px 400px;
+            gap: 20px;
+            margin-bottom: 20px;
+            min-width: 0; 
+        }
+
+        .sidebar-card {
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: 10px;
+            padding: 15px;
+            grid-column: 3;
+            grid-row: 1 / span 2;
+            max-height: 670px;
+            overflow-y: auto;
+        }
+
+        .card canvas {
+            flex-grow: 1;
+            width: 100% !important;
+            height: 100% !important;
+            display: block;
+        }
+        
+        .card {
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: 10px;
+            padding: 15px;
+            position: relative;
+            overflow: hidden; 
+            display: flex;
+            flex-direction: column;
+        }
+    
+        #tabela-container {
+            max-height: 550px;
+            overflow-y: auto;
+            overflow-x: auto;
+            scrollbar-width: thin; 
+            scrollbar-color: #27272a #09090b; 
+        }
+    
+        #main-table thead th {
+            position: sticky;
+            top: 0;
+            background-color: #121214; 
+            z-index: 10; 
+            border-bottom: 2px solid #27272a;
+        }
+
+        #main-table th, #main-table td {
+            padding: 12px 10px;
+            text-align: center; 
+            white-space: nowrap;
+            border-bottom: 1px solid #27272a;
+            font-size: 0.82rem;
+        }
+
+        /* Dimensionamento base para as 19 colunas */
+        #main-table th:nth-child(1)  { width: 70px; }   /* ID */
+        #main-table th:nth-child(2)  { width: 140px; }  /* Projeto */
+        #main-table th:nth-child(3)  { width: 250px; }  /* Assunto */
+        #main-table th:nth-child(4)  { width: 130px; }  /* Status */
+        #main-table th:nth-child(5)  { width: 110px; }  /* Prioridade */
+        #main-table th:nth-child(6)  { width: 140px; }  /* Responsável */
+        #main-table th:nth-child(7)  { width: 90px; }   /* Data */
+        #main-table th:nth-child(8)  { width: 70px; }   /* Hora */
+        #main-table th:nth-child(9)  { width: 85px; }   /* Estimado */
+        #main-table th:nth-child(10) { width: 85px; }   /* Gasto */
+        #main-table th:nth-child(11) { width: 100px; }  /* Tipo */
+        #main-table th:nth-child(12) { width: 250px; }  /* Título */
+        #main-table th:nth-child(13) { width: 140px; }  /* Atribuído Para */
+        #main-table th:nth-child(14) { width: 130px; }  /* Alterado em */
+        #main-table th:nth-child(15) { width: 140px; }  /* Autor */
+        #main-table th:nth-child(16) { width: 120px; }  /* Categoria */
+        #main-table th:nth-child(17) { width: 130px; }  /* Criado em */
+        #main-table th:nth-child(18) { width: 140px; }  /* Última att por */
+        #main-table th:nth-child(19) { width: 200px; }  /* Arquivos */
+    
+        .badge-prioridade {
+            padding: 4px 8px;
+            border-radius: 6px;
+            font-weight: 600;
+            font-size: 0.75rem;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            width: 90px;
+            border: 1px solid transparent;
+        }
+
+        .prio-critico { background-color: #7f1d1d; color: #fca5a5; border-color: #991b1b; }
+        .prio-alta { background-color: #7c2d12; color: #fdba74; border-color: #9a3412; }
+        .prio-urgente { background-color: #3f0707; color: #f87171; border-color: #7f1d1d; }
+        .prio-normal { background-color: #1e3a8a; color: #bfdbfe; border-color: #1e40af; }    
+
+        #main-table {
+            min-width: 2400px; /* Largura estendida ideal para acomodar as 19 colunas sem quebras artificiais */
+            border-collapse: collapse;
+            width: 100%;
+        }
+            
+        #tabela-container::-webkit-scrollbar, .sidebar-card::-webkit-scrollbar { width: 8px; height: 8px; }
+        #tabela-container::-webkit-scrollbar-track, .sidebar-card::-webkit-scrollbar-track { background: #09090b; }
+        #tabela-container::-webkit-scrollbar-thumb, .sidebar-card::-webkit-scrollbar-thumb { background: #27272a; border-radius: 4px; }
+        #tabela-container::-webkit-scrollbar-thumb:hover, .sidebar-card::-webkit-scrollbar-thumb:hover { background: #3f3f46; }
+            
+        #campoPesquisa {
+            background-color: #09090b !important;
+            color: #ffffff !important;
+            border: 1px solid #27272a !important;
+            padding: 10px;
+            border-radius: 4px;
+            width: 100%;
+            box-sizing: border-box; 
+            margin-bottom: 15px;
+        }
+
+        #campoPesquisa:focus { outline: none; border-color: #3b82f6 !important; }    
+            
+        /* Alinhamento à esquerda para campos textuais longos */
+        #main-table td:nth-child(2), #main-table th:nth-child(2), 
+        #main-table td:nth-child(3), #main-table th:nth-child(3),
+        #main-table td:nth-child(12), #main-table th:nth-child(12),
+        #main-table td:nth-child(19), #main-table th:nth-child(19) { 
+            text-align: left !important;
+            padding-left: 15px;
+            max-width: 300px; 
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+    
+    /* Avatar de Usuário */
+.user-avatar {
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: white;
+    font-weight: bold;
+    font-size: 14px;
+    margin: 0 auto;
+}
+
+/* Ícones de Status e Prioridade */
+.status-icon { font-size: 1.2rem; }
+.prio-icon { font-size: 1.1rem; }
+    
+    </style>
+</head>
+<body>
+
+<div class="top-container">
+    <header class="navbar"><strong>YouCast SOC | Gabriel Felix</strong><i class="fa-solid fa-bell"></i></header>
+    <section class="toolbar-section">
+    <div style="color: #a1a1aa; font-size: 0.7rem; font-weight: bold; margin-right: 15px;">
+        <i class="fa-solid fa-filter"></i> FILTROS
+    </div>
+
+    <div class="tool-group" style="display: flex; align-items: center; gap: 8px;">
+        <i class="fa-solid fa-code-branch" style="color: #a1a1aa; font-size: 12px;"></i>
+        <select id="filtroSituacao" onchange="aplicarFiltroCascata()" style="background:#09090b; color:#fff; border:1px solid #27272a; padding:5px; font-size: 0.75rem; border-radius: 4px;">
+            <option value="Todos">Status: Todos</option>
+            <option value="Em atendimento">Em atendimento</option>
+            <option value="Resolvido">Resolvido</option>
+            <option value="Aguardando resposta">Aguardando resposta</option>
+            <option value="Fechado (Sem resposta)">Fechado (Sem resposta)</option>
+        </select>
+    </div>
+
+    <div class="tool-group" style="display: flex; align-items: center; gap: 8px; margin-left: 15px;">
+        <i class="fa-solid fa-triangle-exclamation" style="color: #a1a1aa; font-size: 12px;"></i>
+        <select id="filtroPrioridade" onchange="aplicarFiltroCascata()" style="background:#09090b; color:#fff; border:1px solid #27272a; padding:5px; font-size: 0.75rem; border-radius: 4px;">
+            <option value="Todos">Prioridade: Todas</option>
+            <option value="Crítico">Crítico</option>
+            <option value="Urgente">Urgente</option>
+            <option value="Alta">Alta</option>
+            <option value="Normal">Normal</option>
+        </select>
+    </div>
+
+    <div class="tool-group" style="display: flex; align-items: center; gap: 8px; margin-left: 15px;">
+    <i class="fa-solid fa-user" style="color: #a1a1aa; font-size: 12px;"></i>
+    <select id="filtroResponsavel" onchange="aplicarFiltroCascata()" style="background:#09090b; color:#fff; border:1px solid #27272a; padding:5px; font-size: 0.75rem; border-radius: 4px;">
+        <option value="Todos">Responsável: Todos</option>
+        <option value="Moizes Dantas">Moizes Dantas</option>
+        <option value="Ulisses Mendes de Amorim">Ulisses Mendes de Amorim</option>
+        <option value="Gerência de Redes">Gerência de Redes</option>
+        <option value="Franklin Verly">Franklin Verly</option>
+        <option value="Mídias">Mídias</option>
+        <option value="Igor Filho">Igor Filho</option>
+        <option value="Rafael Lopes Mileris">Rafael Lopes Mileris</option>
+        <option value="Gabriel Quintana">Gabriel Quintana</option>
+        <option value="Desenvolvimento">Desenvolvimento</option>
+        <option value="Daniel Novais de Campos">Daniel Novais de Campos</option>
+    </select>
+</div>
+<div class="tool-group" style="margin-left: auto; display: flex; align-items: center; gap: 8px; padding-left: 20px; border-left: 1px solid #27272a;">
+        <button onclick="window.location.href='/exportar-dashboard'" 
+        style="background: #22c55e; color: white; border: none; padding: 6px 14px; border-radius: 4px; font-weight: bold; cursor: pointer; display: flex; align-items: center; gap: 8px;">
+        <i class="fa-solid fa-file-export"></i> EXPORTAR DASHBOARD
+       </button>
+    </div>
+</section>
+</div>
+
+<div id="dashboard-container">
+    <section class="card" style="grid-column: 1; grid-row: 1;">
+        <h3 style="font-size: 14px; margin: 0 0 10px 0;">Volume por Responsável</h3>
+        <canvas id="barChart"></canvas>
+    </section>
+
+    <section class="card" style="grid-column: 2; grid-row: 1;">
+        <h3 style="font-size: 14px; margin: 0 0 10px 0;">Tempo Médio (Prioridades)</h3>
+        <canvas id="colChart"></canvas>
+    </section>
+
+    <section class="sidebar-card">
+        <h3 style="font-size: 14px; margin: 0 0 15px 0;">Gerenciar Colunas</h3>
+        <div id="colunas-manager" style="display: flex; flex-direction: column; gap: 8px;">
+            <label style="font-size: 0.8rem;"><input type="checkbox" checked onchange="toggleColuna(0)"> ID</label>
+            <label style="font-size: 0.8rem;"><input type="checkbox" checked onchange="toggleColuna(1)"> Projeto</label>
+            <label style="font-size: 0.8rem;"><input type="checkbox" checked onchange="toggleColuna(2)"> Assunto</label>
+            <label style="font-size: 0.8rem;"><input type="checkbox" checked onchange="toggleColuna(3)"> Status</label>
+            <label style="font-size: 0.8rem;"><input type="checkbox" checked onchange="toggleColuna(4)"> Prioridade</label>
+            <label style="font-size: 0.8rem;"><input type="checkbox" checked onchange="toggleColuna(5)"> Responsável</label>
+            <label style="font-size: 0.8rem;"><input type="checkbox" checked onchange="toggleColuna(6)"> Data</label>
+            <label style="font-size: 0.8rem;"><input type="checkbox" checked onchange="toggleColuna(7)"> Hora</label>
+            <label style="font-size: 0.8rem;"><input type="checkbox" checked onchange="toggleColuna(8)"> Estimado</label>
+            <label style="font-size: 0.8rem;"><input type="checkbox" checked onchange="toggleColuna(9)"> Gasto</label>
+            <label style="font-size: 0.8rem;"><input type="checkbox" checked onchange="toggleColuna(10)"> Tipo</label>
+            <label style="font-size: 0.8rem;"><input type="checkbox" checked onchange="toggleColuna(11)"> Título</label>
+            <label style="font-size: 0.8rem;"><input type="checkbox" checked onchange="toggleColuna(12)"> Atribuído Para</label>
+            <label style="font-size: 0.8rem;"><input type="checkbox" checked onchange="toggleColuna(13)"> Alterado em</label>
+            <label style="font-size: 0.8rem;"><input type="checkbox" checked onchange="toggleColuna(14)"> Autor</label>
+            <label style="font-size: 0.8rem;"><input type="checkbox" checked onchange="toggleColuna(15)"> Categoria</label>
+            <label style="font-size: 0.8rem;"><input type="checkbox" checked onchange="toggleColuna(16)"> Criado em</label>
+            <label style="font-size: 0.8rem;"><input type="checkbox" checked onchange="toggleColuna(17)"> Última Atualização Por</label>
+            <label style="font-size: 0.8rem;"><input type="checkbox" checked onchange="toggleColuna(18)"> Arquivos</label>
+        </div>
+    </section>
+
+    <section class="card" style="grid-column: 1 / span 2; grid-row: 2;">
+        <h3 style="font-size: 14px; margin: 0 0 10px 0;">Projetos Ativos</h3>
+        <canvas id="donutChart"></canvas>
+        <div id="donut-legend" style="font-size: 11px; margin-top: 10px; color: #a1a1aa; display: flex; gap: 10px; flex-wrap: wrap;"></div>
+    </section>
+</div>
+
+<section class="card">
+    <input type="text" id="campoPesquisa" placeholder="Pesquisar nos registros carregados..." onkeyup="filtrarTabela()">
+    
+    <div id="tabela-container">
+    <table id="main-table">
+        <thead>
+            <tr>
+                <th>ID</th><th>PROJETO</th><th>ASSUNTO</th><th>STATUS</th><th>PRIORIDADE</th>
+                <th>RESPONSÁVEL</th><th>DATA</th><th>HORA</th><th>ESTIMADO</th><th>GASTO</th>
+                <th>TIPO</th><th>TÍTULO</th><th>ATRIBUÍDO</th><th>ALTERADO EM</th><th>AUTOR</th>
+                <th>CATEGORIA</th><th>CRIADO EM</th><th>ÚLTIMA ATT</th><th>ARQUIVOS</th>
+            </tr>
+        </thead>
+<tbody>
+    {% for i in issues %}
+    <tr>
+        <td>#{{ i.id }}</td>
+        <td>{{ i.projeto }}</td>
+        <td>{{ i.assunto }}</td>
+        
+        <td style="text-align: left !important;">
+            {% if i.status == 'Em atendimento' %}
+                <span style="color: #60a5fa;"><i class="fa-solid fa-headset"></i> Em atendimento</span>
+            {% elif i.status == 'Aguardando resposta' %}
+                <span style="color: #fbbf24;"><i class="fa-solid fa-clock"></i> Aguardando resp.</span>
+            {% elif i.status == 'Resolvido' %}
+                <span style="color: #22c55e;"><i class="fa-solid fa-circle-check"></i> Resolvido</span>
+            {% elif i.status == 'Fechado' %}
+                <span style="color: #64748b;"><i class="fa-solid fa-lock"></i> Fechado</span>
+            {% else %}
+                <span><i class="fa-solid fa-folder-open"></i> {{ i.status }}</span>
+            {% endif %}
+        </td>
+
+        <td style="text-align: left !important;">
+            {% if i.prioridade == 'Crítico' %}
+                <span style="color: #ef4444;"><i class="fa-solid fa-fire"></i> Crítico</span>
+            {% elif i.prioridade == 'Alta' %}
+                <span style="color: #f97316;"><i class="fa-solid fa-arrow-up"></i> Alta</span>
+            {% elif i.prioridade == 'Normal' %}
+                <span style="color: #3b82f6;"><i class="fa-solid fa-minus"></i> Normal</span>
+            {% else %}
+                <span style="color: #94a3b8;"><i class="fa-solid fa-arrow-down"></i> Baixa</span>
+            {% endif %}
+        </td>
+
+        <td style="text-align: left !important;">
+    <div style="display: flex; align-items: center; gap: 10px;">
+        <div class="user-avatar-circle" 
+             data-nome="{{ i.responsavel }}" 
+             style="color: white; width: 28px; height: 28px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: bold; flex-shrink: 0;">
+            {{ i.responsavel[0] | upper }}
+        </div>
+        <span>{{ i.responsavel }}</span>
+        </div>
+        </td>
+
+        <td>{{ i.data_alt }}</td>
+        <td>{{ i.hora_alt }}</td>
+        <td>{{ i.estimado }}h</td>
+        <td>{{ i.gasto }}h</td>
+        <td>{{ i.tipo }}</td>
+        <td>{{ i.titulo }}</td>
+        <td>{{ i.atribuido_para }}</td>
+        <td>{{ i.alterado_em }}</td>
+        <td>{{ i.autor }}</td>
+        <td>{{ i.categoria }}</td>
+        <td>{{ i.criado_em }}</td>
+        <td>{{ i.ultima_att_por }}</td>
+        <td>{{ i.arquivos }}</td>
+    </tr>
+    {% endfor %}
+</tbody>
+    </table>
+</div>
+</section>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+let cDonut, cBar, cCol;
+const opts = { 
+    responsive: true, 
+    maintainAspectRatio: false,
+    scales: {
+        x: { ticks: { maxRotation: 45, minRotation: 45, font: { size: 10 } } },
+        y: { beginAtZero: true }
+    },
+    layout: { padding: { bottom: 10 } }
+};
+
+document.addEventListener('DOMContentLoaded', () => {
+    cDonut = new Chart(document.getElementById('donutChart'), { type: 'line', data: { labels: [], datasets: [{ data: [], fill: true, borderColor: '#8b5cf6' }] }, options: opts });
+    cBar = new Chart(document.getElementById('barChart'), { type: 'bar', data: { labels: [], datasets: [{ data: [], backgroundColor: '#3b82f6' }] }, options: opts });
+    cCol = new Chart(document.getElementById('colChart'), { type: 'bar', data: { labels: [], datasets: [{ data: [], backgroundColor: '#f59e0b' }] }, options: opts });
+    
+    new MutationObserver(atualizarTudo).observe(document.querySelector('#main-table tbody'), { childList: true, subtree: true });
+    atualizarTudo();
+});
+
+function filtrarTabela() {
+    let val = document.getElementById('campoPesquisa').value.toLowerCase();
+    document.querySelectorAll('#main-table tbody tr').forEach(tr => {
+        tr.style.display = tr.textContent.toLowerCase().includes(val) ? '' : 'none';
+    });
+    atualizarTudo();
+}
+
+function atualizarTudo() {
+    const allRows = document.querySelectorAll('#main-table tbody tr');
+    let pDados = {}, rDados = {}, prio = { 'Crítico': 0, 'Alta': 0, 'Normal': 0, 'Urgente': 0 };
+
+    allRows.forEach(row => {
+        if (row.style.display !== 'none') {
+            const p = row.cells[1]?.textContent.trim();
+            const pr = row.cells[4]?.textContent.trim();
+            const resp = row.cells[5]?.textContent.trim();
+            
+            if (p) pDados[p] = (pDados[p] || 0) + 1;
+            if (resp) rDados[resp] = (rDados[resp] || 0) + 1;
+            if (prio.hasOwnProperty(pr)) prio[pr]++;
+        }
+    });
+
+    cDonut.data.labels = Object.keys(pDados); cDonut.data.datasets[0].data = Object.values(pDados);
+    cBar.data.labels = Object.keys(rDados); cBar.data.datasets[0].data = Object.values(rDados);
+    cCol.data.labels = Object.keys(prio); cCol.data.datasets[0].data = Object.values(prio);
+
+    cDonut.update(); cBar.update(); cCol.update();
+    
+    const legend = document.getElementById('donut-legend');
+    if (legend) {
+        legend.innerHTML = Object.keys(pDados).map(k => `<div>• ${k}</div>`).join('');
+    }
+}
+
+function aplicarFiltroCascata() {
+    const filtroStatus = document.getElementById('filtroSituacao').value;
+    const filtroPrio = document.getElementById('filtroPrioridade').value;
+    const filtroResp = document.getElementById('filtroResponsavel').value; 
+    
+    const rows = document.querySelectorAll('#main-table tbody tr');
+
+    rows.forEach(tr => {
+        // .innerText lê apenas o texto visível, ignorando as tags <i>
+        const statusTexto = tr.cells[3].innerText.trim();
+        const prioTexto = tr.cells[4].innerText.trim();
+        const respTexto = tr.cells[5].innerText.trim();
+
+        // Lógica de comparação (agora comparando apenas o texto limpo)
+        const matchStatus = (filtroStatus === "Todos" || statusTexto.includes(filtroStatus));
+        const matchPrio = (filtroPrio === "Todos" || prioTexto.includes(filtroPrio));
+        const matchResp = (filtroResp === "Todos" || respTexto.includes(filtroResp));
+
+        tr.style.display = (matchStatus && matchPrio && matchResp) ? '' : 'none';
+    });
+
+    atualizarTudo(); 
+}
+
+function toggleColuna(index) {
+    const table = document.getElementById('main-table');
+    const rows = table.querySelectorAll('tr');
+    
+    rows.forEach(row => {
+        const cell = row.cells[index];
+        if (cell) {
+            cell.style.display = cell.style.display === 'none' ? '' : 'none';
+        }
+    });
+}
+
+
+// Função essencial para o Gerenciador de Colunas funcionar com 19 colunas
+function toggleColuna(index) {
+    const table = document.getElementById('main-table');
+    table.querySelectorAll('tr').forEach(row => {
+        const cell = row.cells[index];
+        if (cell) cell.style.display = (cell.style.display === 'none') ? '' : 'none';
+    });
+}
+
+function exportarCSV() {
+    let csv = [];
+    const table = document.getElementById('main-table');
+    const rows = table.querySelectorAll('tr');
+
+    rows.forEach(row => {
+        if (row.style.display !== 'none') {
+            let rowData = [];
+            let cells = row.querySelectorAll('th, td');
+            
+            cells.forEach(cell => {
+                if (window.getComputedStyle(cell).display !== 'none') {
+                    // Limpa ícones e espaços
+                    let text = cell.innerText.replace(/[\n\r]+/g, ' ').trim();
+                    // Escapa aspas duplas internas para não quebrar o formato do CSV
+                    text = text.replace(/"/g, '""');
+                    rowData.push('"' + text + '"');
+                }
+            });
+            if (rowData.length > 0) csv.push(rowData.join(';')); // Usamos ; (ponto e vírgula) que é melhor para o Excel Brasil
+        }
+    });
+
+    // O BOM (Byte Order Mark) garante que o Excel abra acentos corretamente
+    const bom = '\uFEFF';
+    const csvFile = new Blob([bom + csv.join('\n')], { type: 'text/csv;charset=utf-8;' });
+    
+    const downloadLink = document.createElement("a");
+    downloadLink.download = "Relatorio_Tickets_" + new Date().toLocaleDateString().replace(/\//g, '-') + ".csv";
+    downloadLink.href = window.URL.createObjectURL(csvFile);
+    downloadLink.click();
+}
+</script>
+<script>
+function getCorUsuario(nome) {
+    // Lista de cores elegantes para o tema escuro
+    const cores = ['#ef4444', '#f97316', '#eab308', '#22c55e', '#06b6d4', '#3b82f6', '#8b5cf6', '#d946ef', '#f43f5e'];
+    
+    // Gera um índice baseado no nome para escolher a cor
+    let hash = 0;
+    for (let i = 0; i < nome.length; i++) {
+        hash = nome.charCodeAt(i) + ((hash << 5) - hash);
+    }
+    const index = Math.abs(hash) % cores.length;
+    return cores[index];
+}
+</script>
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+    document.querySelectorAll('.user-avatar-circle').forEach(el => {
+        const nome = el.getAttribute('data-nome');
+        el.style.backgroundColor = getCorUsuario(nome);
+    });
+});
+</script>
+</body>
+</html>
